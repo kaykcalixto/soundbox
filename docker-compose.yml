@@ -17,9 +17,12 @@ services:
       context: ./docker/php
     container_name: soundbox_backend
     restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
     working_dir: /var/www/backend
     volumes:
       - ./backend:/var/www/backend
+      - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini
+    command: sh -c "php artisan config:clear && php-fpm"
     depends_on:
       - db
 
