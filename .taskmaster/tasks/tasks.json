@@ -61,12 +61,13 @@
         "description": "Implementar cliente Axios configurável, sessão com token Sanctum, interceptors, React Router e telas de login, cadastro, biblioteca, upload/edição de faixas e listagem/criação/detalhes de playlists; proteger rotas e exibir estados de erro, vazio e carregamento.",
         "details": "Persistir token e usuário e direcionar ao login em caso de 401.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "4"
         ],
         "priority": "high",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-03T13:50:00.000Z"
       },
       {
         "id": "6",
@@ -97,9 +98,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-03T13:30:00.001Z",
+      "lastModified": "2026-12-03T13:50:00.001Z",
       "taskCount": 7,
-      "completedCount": 4,
+      "completedCount": 5,
       "tags": [
         "master"
       ]
