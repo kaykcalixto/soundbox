@@ -75,12 +75,13 @@
         "description": "Criar PlayerContext global e Player persistente no layout raiz para tocar URLs de áudio da API via elemento HTML audio, manter fila e faixa atual no localStorage, controles play/pause/next/previous/seek/volume, progresso, capa e fallback acessível.",
         "details": "Player deve permanecer montado durante a navegação entre rotas.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "5"
         ],
         "priority": "high",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-03T14:10:00.000Z"
       },
       {
         "id": "7",
@@ -98,9 +99,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-03T13:50:00.001Z",
+      "lastModified": "2026-12-03T14:10:00.001Z",
       "taskCount": 7,
-      "completedCount": 5,
+      "completedCount": 6,
       "tags": [
         "master"
       ]
