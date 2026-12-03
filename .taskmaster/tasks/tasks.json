@@ -19,12 +19,13 @@
         "description": "Criar migrations, models, factories e relações para users, tracks, playlists e playlist_track, preservando ordem, integridade, índices, unicidade dos vínculos e TrackResource.",
         "details": "Modelagem no PostgreSQL com relações e saída padronizada de faixa conforme o PRD.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "1"
         ],
         "priority": "high",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-03T13:13:01.875Z"
       },
       {
         "id": "3",
@@ -94,9 +95,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-03T13:03:11.130Z",
+      "lastModified": "2026-12-03T13:13:01.876Z",
       "taskCount": 7,
-      "completedCount": 1,
+      "completedCount": 2,
       "tags": [
         "master"
       ]
