@@ -33,12 +33,13 @@
         "description": "Implementar API REST protegida por Sanctum: registro, login, logout, usuário atual, CRUD de faixas com upload seguro no Storage, CRUD de playlists e gestão transacional e ordenada de faixas com Form Requests e Policies de ownership.",
         "details": "Respostas JSON e status semânticos; impedir acesso entre proprietários.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "2"
         ],
         "priority": "high",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-03T13:22:22.624Z"
       },
       {
         "id": "4",
@@ -95,9 +96,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-03T13:13:01.876Z",
+      "lastModified": "2026-12-03T13:22:22.624Z",
       "taskCount": 7,
-      "completedCount": 2,
+      "completedCount": 3,
       "tags": [
         "master"
       ]
