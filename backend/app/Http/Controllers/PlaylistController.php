@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StorePlaylistRequest;
+use App\Http\Requests\SyncPlaylistTracksRequest;
+use App\Http\Requests\UpdatePlaylistRequest;
+use App\Http\Resources\PlaylistResource;
+use App\Models\Playlist;
+use App\Models\Track;
+use Illuminate\Support\Facades\DB;
+
+class PlaylistController extends Controller
+{
+    public function index()
+    {
+        return PlaylistResource::collection(auth()->user()->playlists()->latest()->paginate())->response();
+    }
+
+    public function store(StorePlaylistRequest $request)
+    {
+        $playlist = $request->user()->playlists()->create($request->validated());
+
+        return (new PlaylistResource($playlist))->response()->setStatusCode(201);
+    }
+
+    public function show(Playlist $playlist)
+    {
+        $this->authorize('view', $playlist);
+
+        return new PlaylistResource($playlist->load('tracks.user'));
+    }
+
+    public function update(UpdatePlaylistRequest $request, Playlist $playlist)
+    {
+        $this->authorize('update', $playlist);
+        $playlist->update($request->validated());
+
+        return new PlaylistResource($playlist->fresh()->load('tracks.user'));
+    }
+
+    public function destroy(Playlist $playlist)
+    {
+        $this->authorize('delete', $playlist);
+        $playlist->delete();
+
+        return response()->json(status: 204);
+    }
+
+    public function syncTracks(SyncPlaylistTracksRequest $request, Playlist $playlist)
+    {
+        $this->authorize('update', $playlist);
+        $trackIds = $request->validated('track_ids');
+
+        $owned = $request->user()->tracks()->whereKey($trackIds)->pluck('id')->all();
+        abort_if(count($owned) !== count($trackIds), 422, 'Todas as faixas devem pertencer ao usuário.');
+
+        DB::transaction(function () use ($playlist, $trackIds): void {
+            $playlist->tracks()->detach();
+            $playlist->tracks()->attach(collect($trackIds)->mapWithKeys(
+                fn (int $trackId, int $position) => [$trackId => ['position' => $position]]
+            )->all());
+        });
+
+        return new PlaylistResource($playlist->fresh()->load('tracks.user'));
+    }
+
+    public function addTrack(Playlist $playlist, Track $track)
+    {
+        $this->authorize('update', $playlist);
+        abort_unless($track->user_id === auth()->id(), 403);
+        $playlist->tracks()->attach($track, ['position' => $playlist->tracks()->count()]);
+
+        return new PlaylistResource($playlist->fresh()->load('tracks.user'));
+    }
+
+    public function removeTrack(Playlist $playlist, Track $track)
+    {
+        $this->authorize('update', $playlist);
+        $playlist->tracks()->detach($track);
+
+        return response()->json(status: 204);
+    }
+}

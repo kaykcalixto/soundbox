@@ -11,7 +11,7 @@ class TrackResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $disk = Storage::disk(config('filesystems.default'));
+        $disk = Storage::disk('public');
 
         return [
             'id' => $this->id,

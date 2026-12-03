@@ -47,12 +47,13 @@
         "description": "Criar Feature tests PHPUnit para autenticação, endpoints protegidos, upload e substituição de arquivos com Storage::fake(), CRUD e autorização de playlists, ownership, duplicidade e validações conforme os critérios do PRD; validar com make test.",
         "details": "Cobrir erros 401, 403, 422 e persistência sem arquivos órfãos.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [
           "3"
         ],
         "priority": "high",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-03T13:23:06.620Z"
       },
       {
         "id": "5",
@@ -96,7 +97,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-03T13:22:22.624Z",
+      "lastModified": "2026-12-03T13:23:06.621Z",
       "taskCount": 7,
       "completedCount": 3,
       "tags": [
