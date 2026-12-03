@@ -1,0 +1,105 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Configurar PostgreSQL e Sanctum",
+        "description": "Preparar Laravel para PostgreSQL 16 no serviço db do Docker Compose e configurar Laravel Sanctum para tokens Bearer; alinhar .env.example e migrations.",
+        "details": "Entregar ambiente backend alinhado ao PRD para as etapas seguintes.",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-03T13:03:11.129Z"
+      },
+      {
+        "id": "2",
+        "title": "Modelar dados e recursos da API",
+        "description": "Criar migrations, models, factories e relações para users, tracks, playlists e playlist_track, preservando ordem, integridade, índices, unicidade dos vínculos e TrackResource.",
+        "details": "Modelagem no PostgreSQL com relações e saída padronizada de faixa conforme o PRD.",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [
+          "1"
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": "3",
+        "title": "Implementar autenticação e API de catálogo",
+        "description": "Implementar API REST protegida por Sanctum: registro, login, logout, usuário atual, CRUD de faixas com upload seguro no Storage, CRUD de playlists e gestão transacional e ordenada de faixas com Form Requests e Policies de ownership.",
+        "details": "Respostas JSON e status semânticos; impedir acesso entre proprietários.",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [
+          "2"
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": "4",
+        "title": "Testar API, uploads e autorização",
+        "description": "Criar Feature tests PHPUnit para autenticação, endpoints protegidos, upload e substituição de arquivos com Storage::fake(), CRUD e autorização de playlists, ownership, duplicidade e validações conforme os critérios do PRD; validar com make test.",
+        "details": "Cobrir erros 401, 403, 422 e persistência sem arquivos órfãos.",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [
+          "3"
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": "5",
+        "title": "Construir sessão e telas React",
+        "description": "Implementar cliente Axios configurável, sessão com token Sanctum, interceptors, React Router e telas de login, cadastro, biblioteca, upload/edição de faixas e listagem/criação/detalhes de playlists; proteger rotas e exibir estados de erro, vazio e carregamento.",
+        "details": "Persistir token e usuário e direcionar ao login em caso de 401.",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [
+          "4"
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": "6",
+        "title": "Implementar player global de música",
+        "description": "Criar PlayerContext global e Player persistente no layout raiz para tocar URLs de áudio da API via elemento HTML audio, manter fila e faixa atual no localStorage, controles play/pause/next/previous/seek/volume, progresso, capa e fallback acessível.",
+        "details": "Player deve permanecer montado durante a navegação entre rotas.",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [
+          "5"
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": "7",
+        "title": "Validar fluxo integrado do MVP",
+        "description": "Validar o fluxo integrado no Docker: migrations no PostgreSQL, configuração de CORS, Storage e link público, limite de upload de 50 MB no Nginx/backend, responsividade e fluxo login → biblioteca → reprodução → playlist; corrigir falhas para atender aos critérios de aceite do MVP.",
+        "details": "Verificar operação com make up, make migrate e make test.",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [
+          "6"
+        ],
+        "priority": "high",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "version": "1.0.0",
+      "lastModified": "2026-12-03T13:03:11.130Z",
+      "taskCount": 7,
+      "completedCount": 1,
+      "tags": [
+        "master"
+      ]
+    }
+  }
+}

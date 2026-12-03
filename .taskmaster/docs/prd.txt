@@ -1,0 +1,251 @@
+PRD TÉCNICO — SOUNDBOX MVP
+Versão: 1.0
+Status: especificação
+
+1. VISÃO E OBJETIVO
+
+O SoundBox é uma plataforma simplificada de streaming de música, inspirada no
+Spotify, para usuários autenticados fazerem upload de faixas, reproduzirem MP3,
+organizarem músicas em playlists e gerenciarem seu próprio catálogo.
+
+Objetivo do MVP: entregar um fluxo completo e funcional de cadastro/login,
+upload e reprodução de músicas, criação de playlists e associação de faixas,
+com isolamento de dados por usuário.
+
+Fora do escopo do MVP: pagamentos, planos, recomendações, busca avançada,
+streaming adaptativo, transcoding, comentários, seguidores, compartilhamento
+público e painel administrativo.
+
+2. ARQUITETURA E STACK
+
+2.1. Topologia existente
+
+- Docker Compose orquestra os serviços `db`, `backend`, `nginx` e `frontend`.
+- `db`: PostgreSQL 16 Alpine, volume persistente `pgdata`, porta local 5432.
+- `backend`: PHP-FPM, código de `./backend` montado em `/var/www/backend`.
+- `nginx`: Nginx Alpine na porta 8000, servindo o Laravel e encaminhando PHP-FPM;
+  o limite de upload configurado é 50 MB.
+- `frontend`: Node 20 Alpine, código de `./frontend`, Vite na porta 5173.
+- O Makefile fornece `make up`, `make down`, `make artisan cmd=...`,
+  `make migrate` e `make test`.
+
+2.2. Tecnologias e decisões
+
+- API: Laravel 13, PHP 8.3, Laravel Sanctum para tokens Bearer, Eloquent,
+  Form Requests, API Resources e Policies.
+- Banco: PostgreSQL 16. A configuração de execução do Laravel deve apontar para
+  o serviço `db` (`DB_HOST=db`, banco `soundbox`, usuário `soundbox_user`),
+  alinhando o ambiente Docker ao `.env.example` que hoje usa SQLite.
+- Arquivos: Laravel Storage, inicialmente no disk `public`, com `php artisan
+  storage:link`; o desenho deve permitir migração futura para S3 sem alterar o
+  contrato da API.
+- Web server: Nginx + PHP-FPM.
+- Front-end: React 19, Vite, React Router, Axios e Context API.
+- Contrato: JSON em `/api`; erros de validação retornam HTTP 422 e respostas
+  protegidas sem token retornam HTTP 401.
+
+2.3. Fluxo de requisição
+
+O navegador acessa o React pelo Vite. O React chama o Nginx em
+`http://localhost:8000/api`; o Nginx encaminha a requisição ao Laravel, que
+valida o token Sanctum, aplica Policy, persiste no PostgreSQL e retorna JSON.
+URLs de MP3 e capas devem ser geradas pelo Storage e expostas no recurso da
+faixa.
+
+3. MODELAGEM DE DADOS
+
+Todas as tabelas possuem `id` e `created_at`/`updated_at`, salvo indicação.
+Chaves estrangeiras devem ter índices e exclusão em cascata onde indicado.
+
+3.1. users
+
+- `id`: bigint, PK.
+- `name`: varchar, obrigatório.
+- `email`: varchar, obrigatório e único.
+- `password`: varchar, obrigatório e armazenado com hash.
+- campos padrão do Laravel (`email_verified_at`, `remember_token`, timestamps).
+- Relações: `hasMany(Track)` e `hasMany(Playlist)`.
+
+3.2. tracks
+
+- `id`: bigint, PK.
+- `user_id`: FK para `users.id`, obrigatório, cascade on delete.
+- `title`: varchar, obrigatório.
+- `artist`: varchar, obrigatório.
+- `album`: varchar, opcional.
+- `duration`: integer em segundos, opcional no upload e preenchível pelo cliente
+  ou por etapa posterior de processamento.
+- `audio_path`: varchar, obrigatório, caminho privado/público do MP3.
+- `cover_path`: varchar, opcional, caminho da capa.
+- timestamps.
+- Relações: `belongsTo(User)` e `belongsToMany(Playlist)` por
+  `playlist_track`.
+
+3.3. playlists
+
+- `id`: bigint, PK.
+- `user_id`: FK para `users.id`, obrigatório, cascade on delete.
+- `name`: varchar, obrigatório.
+- `description`: text, opcional.
+- timestamps.
+- Relações: `belongsTo(User)` e `belongsToMany(Track)` por
+  `playlist_track`, preservando a ordem.
+
+3.4. playlist_track
+
+- `playlist_id`: FK para `playlists.id`, obrigatório, cascade on delete.
+- `track_id`: FK para `tracks.id`, obrigatório, cascade on delete.
+- `position`: integer, obrigatório, default 0.
+- timestamps opcionais.
+- PK composta ou índice único (`playlist_id`, `track_id`) para impedir
+  duplicidade da mesma faixa na playlist.
+
+Regras de integridade: um usuário só pode alterar/remover suas faixas e suas
+playlists; uma playlist só pode receber faixas às quais o usuário tem acesso
+(no MVP, faixas próprias). A associação deve ser feita em transação.
+
+4. REQUISITOS FUNCIONAIS — API REST
+
+4.1. Autenticação Sanctum
+
+- `POST /api/register`: recebe `name`, `email`, `password` e
+  `password_confirmation`; cria usuário e retorna usuário sanitizado e token.
+- `POST /api/login`: recebe `email` e `password`; retorna usuário e token.
+- `POST /api/logout`: protegido por `auth:sanctum`; revoga o token atual.
+- `GET /api/user`: protegido; retorna o usuário autenticado.
+- `GET /api/me` pode ser alias de `/user`, se desejado.
+- Senhas nunca aparecem em respostas. Login inválido retorna HTTP 422 ou 401,
+  de forma consistente, sem revelar qual credencial falhou.
+
+4.2. Faixas e arquivos
+
+Rotas protegidas por `auth:sanctum`:
+
+- `GET /api/tracks`: lista as faixas do usuário, com paginação.
+- `POST /api/tracks`: multipart/form-data com `title`, `artist`, `album`
+  opcional, `duration` opcional, `audio` obrigatório e `cover` opcional.
+- `GET /api/tracks/{track}`: retorna detalhes e URLs de reprodução/capa.
+- `PUT/PATCH /api/tracks/{track}`: atualiza metadados e permite substituir
+  áudio/capa quando enviados.
+- `DELETE /api/tracks/{track}`: remove registro e arquivos associados do Storage.
+
+Validações mínimas: áudio deve ser MP3 (`mimes:mp3,audio/mpeg`), respeitar o
+limite de 50 MB do Nginx, e capa deve ser imagem (`jpg`, `jpeg`, `png` ou
+`webp`) com limite definido pelo backend. Nomes físicos devem ser gerados pelo
+Storage, nunca derivados diretamente de input do usuário. Ao substituir arquivo,
+o antigo deve ser removido somente após o novo ser persistido com sucesso.
+
+`TrackResource` é obrigatório para padronizar a saída, incluindo `id`,
+`title`, `artist`, `album`, `duration`, `audio_url`, `cover_url`, timestamps e
+dados mínimos do proprietário quando aplicável. O backend deve usar
+`Storage::disk(...)->url()`/equivalente configurado, sem expor caminhos internos.
+
+4.3. Playlists e relação N:N
+
+Rotas protegidas por `auth:sanctum`:
+
+- `GET /api/playlists`: lista playlists do usuário.
+- `POST /api/playlists`: cria playlist com `name` e `description` opcional.
+- `GET /api/playlists/{playlist}`: retorna playlist e faixas ordenadas por
+  `position`.
+- `PUT/PATCH /api/playlists/{playlist}`: atualiza nome/descrição.
+- `DELETE /api/playlists/{playlist}`: remove playlist e vínculos, sem apagar
+  as faixas.
+- `POST /api/playlists/{playlist}/tracks`: adiciona `track_id` e opcionalmente
+  `position`; deve rejeitar faixa inexistente, duplicada ou não autorizada.
+- `DELETE /api/playlists/{playlist}/tracks/{track}`: remove o vínculo.
+- `PATCH /api/playlists/{playlist}/tracks/reorder`: recebe a lista ordenada de
+  IDs e atualiza `position` atomicamente.
+
+`PlaylistPolicy` deve autorizar `view`, `create`, `update`, `delete` e a gestão
+de faixas somente quando `playlist.user_id === auth()->id()`. Controllers não
+devem duplicar essa regra. A consulta deve limitar resultados ao usuário
+autenticado e retornar HTTP 403 para recurso de outro proprietário.
+
+5. REQUISITOS FUNCIONAIS — FRONT-END REACT
+
+5.1. Rotas e telas
+
+Adicionar React Router com, no mínimo:
+
+- `/login` e `/register`: autenticação e tratamento de erros.
+- `/`: biblioteca do usuário, listagem e reprodução de faixas.
+- `/tracks/new`: formulário multipart para upload de áudio/capa.
+- `/tracks/:id/edit`: edição de metadados e arquivos.
+- `/playlists`: listagem e criação de playlists.
+- `/playlists/:id`: detalhes, faixas, inclusão, remoção e reordenação.
+
+Rotas privadas devem redirecionar para `/login` quando não houver sessão.
+Estados de carregamento, vazio, erro de rede, validação 422 e respostas 401/403
+devem ser visíveis e compreensíveis.
+
+5.2. Cliente HTTP e sessão
+
+- Criar instância Axios com `baseURL` configurável por variável Vite.
+- Interceptor de request lê o token persistido e envia
+  `Authorization: Bearer <token>`.
+- Interceptor de response trata 401, limpa token/usuário e direciona ao login;
+  não deve entrar em loop para a própria rota de login.
+- Após login/cadastro, persistir token e usuário no mecanismo escolhido
+  (preferencialmente memória + `localStorage` para este MVP), restaurando a
+  sessão ao recarregar.
+- Logout chama a API e limpa o estado local mesmo se a chamada falhar.
+
+5.3. PlayerContext
+
+Criar `PlayerContext` global, montado acima do roteador, com estado para fila,
+faixa atual, `isPlaying`, progresso, volume e ações `play`, `pause`, `next`,
+`previous`, `seek` e `setVolume`. O componente `Player` deve ficar no layout
+raiz/rodapé, fora do conteúdo das páginas, para permanecer montado enquanto o
+usuário navega entre rotas. O estado da fila e da faixa atual deve ser
+persistido no `localStorage`; a reprodução deve usar o elemento HTML `<audio>`
+com URLs retornadas pela API. O player deve mostrar título, artista, capa,
+controles básicos, progresso e volume, incluindo fallback quando não houver
+faixa selecionada.
+
+6. REQUISITOS NÃO FUNCIONAIS E QUALIDADE
+
+- Segurança: todas as operações de dados são autenticadas; Policies protegem
+  ownership; validação usa Form Requests; credenciais e tokens não aparecem em
+  logs nem respostas; CORS e limites de upload devem ser configurados para os
+  hosts do Docker.
+- API: respostas JSON consistentes, status HTTP semânticos, paginação de listas
+  e mensagens de erro sem detalhes sensíveis.
+- Persistência: migrations reproduzíveis em PostgreSQL; índices nas FKs e
+  unicidade de email e vínculos; arquivos órfãos devem ser evitados na remoção.
+- UX: interface responsiva, controles de player acessíveis por teclado e
+  rótulos/alt text para controles e capas.
+- Operação: `make up` inicia o ambiente, `make migrate` aplica migrations e
+  `make test` executa a suíte Laravel dentro do container.
+
+7. TESTES DE ACEITAÇÃO — PHPUnit FEATURE TESTS
+
+Implementar Feature tests usando o banco de testes configurado e factories:
+
+- registro cria usuário, retorna token e não expõe password;
+- login aceita credencial válida, rejeita inválida e logout revoga o token;
+- endpoints protegidos rejeitam requisição sem Sanctum;
+- upload válido cria Track e usa `Storage::fake()` para comprovar MP3/capa;
+- upload inválido rejeita extensão, MIME, tamanho e campos obrigatórios;
+- atualização/substituição remove ou preserva arquivos corretamente;
+- remoção de Track remove registro e arquivos do Storage;
+- CRUD de playlist funciona para o proprietário e mantém a relação N:N;
+- playlist rejeita faixa de outro usuário e vínculos duplicados;
+- `PlaylistPolicy` impede consultar, editar, excluir ou gerenciar playlist de
+  outro usuário, retornando HTTP 403;
+- exclusão de playlist não remove suas faixas;
+- validação e respostas JSON verificam status HTTP e formato dos campos.
+
+Critério de aceite do MVP: migrations executam no PostgreSQL do Compose,
+todos os testes de autenticação, upload com `Storage::fake()` e autorização
+passam via `make test`, e o fluxo de login → biblioteca → reprodução → playlist
+funciona no front-end sem desmontar o player durante a navegação.
+
+8. ENTREGÁVEIS E ORDEM SUGERIDA
+
+1. Configurar ambiente Laravel para PostgreSQL e Sanctum.
+2. Criar migrations, models, factories, relações e `TrackResource`.
+3. Implementar autenticação, Tracks, Playlists, requests, policies e rotas.
+4. Implementar testes de Feature e validar com `make test`.
+5. Implementar Axios, Router, autenticação, telas e `PlayerContext`.
+6. Validar integração ponta a ponta e limites de upload no Docker.
