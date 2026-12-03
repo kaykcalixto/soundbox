@@ -89,19 +89,20 @@
         "description": "Validar o fluxo integrado no Docker: migrations no PostgreSQL, configuração de CORS, Storage e link público, limite de upload de 50 MB no Nginx/backend, responsividade e fluxo login → biblioteca → reprodução → playlist; corrigir falhas para atender aos critérios de aceite do MVP.",
         "details": "Verificar operação com make up, make migrate e make test.",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "6"
         ],
         "priority": "high",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-03T14:11:45.154Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-03T14:10:00.001Z",
+      "lastModified": "2026-12-03T14:11:45.157Z",
       "taskCount": 7,
-      "completedCount": 6,
+      "completedCount": 7,
       "tags": [
         "master"
       ]

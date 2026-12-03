@@ -16,3 +16,6 @@ RUN apk add --no-cache \
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/backend
+
+# Mantém o limite do PHP alinhado ao limite do Nginx e da validação Laravel.
+COPY php.ini /usr/local/etc/php/conf.d/zz-soundbox-upload.ini
