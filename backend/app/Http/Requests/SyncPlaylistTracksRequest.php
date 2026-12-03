@@ -10,6 +10,9 @@ class SyncPlaylistTracksRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['track_ids' => ['required', 'array', 'distinct'], 'track_ids.*' => ['integer', 'exists:tracks,id']];
+        return [
+            'track_ids' => ['required', 'array'],
+            'track_ids.*' => ['distinct', 'integer', 'exists:tracks,id'],
+        ];
     }
 }

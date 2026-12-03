@@ -9,6 +9,7 @@ use App\Http\Resources\PlaylistResource;
 use App\Models\Playlist;
 use App\Models\Track;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PlaylistController extends Controller
 {
@@ -53,7 +54,11 @@ class PlaylistController extends Controller
         $trackIds = $request->validated('track_ids');
 
         $owned = $request->user()->tracks()->whereKey($trackIds)->pluck('id')->all();
-        abort_if(count($owned) !== count($trackIds), 422, 'Todas as faixas devem pertencer ao usuário.');
+        if (count($owned) !== count($trackIds)) {
+            throw ValidationException::withMessages([
+                'track_ids' => 'Todas as faixas devem pertencer ao usuário.',
+            ]);
+        }
 
         DB::transaction(function () use ($playlist, $trackIds): void {
             $playlist->tracks()->detach();
@@ -69,6 +74,13 @@ class PlaylistController extends Controller
     {
         $this->authorize('update', $playlist);
         abort_unless($track->user_id === auth()->id(), 403);
+
+        if ($playlist->tracks()->whereKey($track)->exists()) {
+            throw ValidationException::withMessages([
+                'track_id' => 'A faixa já está nesta playlist.',
+            ]);
+        }
+
         $playlist->tracks()->attach($track, ['position' => $playlist->tracks()->count()]);
 
         return new PlaylistResource($playlist->fresh()->load('tracks.user'));
