@@ -13,10 +13,21 @@ export default function App() {
   return (
     <HashRouter>
       <AuthProvider>
-        <Routes>
-          {/* suas rotas existentes */}
-        </Routes>
+        <PlayerProvider>
+          <Routes>
+            <Route path="/login" element={<AuthPage />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route element={<ProtectedRoute />}>
+              <Route element={<AppLayout />}>
+                <Route path="/library" element={<LibraryPage />} />
+                <Route path="/playlists" element={<PlaylistsPage />} />
+                <Route path="/playlists/:id" element={<PlaylistDetailPage />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/library" replace />} />
+          </Routes>
+        </PlayerProvider>
       </AuthProvider>
     </HashRouter>
-  );
+  )
 }
