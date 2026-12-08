@@ -3,20 +3,23 @@
 return [
     'paths' => ['api/*', 'sanctum/csrf-cookie', 'storage/*'],
 
-'allowed_methods' => ['*'],
+    'allowed_methods' => ['*'],
 
-'allowed_origins' => [
-    'http://localhost:5173',
-    'https://kaykcalixto.github.io',
-],
+    'allowed_origins' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173,https://kaykcalixto.github.io')),
+    ))),
 
-'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('CORS_ALLOWED_ORIGIN_PATTERNS', '')),
+    ))),
 
-'allowed_headers' => ['*'],
+    'allowed_headers' => ['*'],
 
-'exposed_headers' => [],
+    'exposed_headers' => ['Accept-Ranges', 'Content-Length', 'Content-Range'],
 
-'max_age' => 0,
+    'max_age' => (int) env('CORS_MAX_AGE', 0),
 
-'supports_credentials' => false,
+    'supports_credentials' => filter_var(env('CORS_SUPPORTS_CREDENTIALS', false), FILTER_VALIDATE_BOOL),
 ];

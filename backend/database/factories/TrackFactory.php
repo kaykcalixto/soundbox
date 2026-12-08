@@ -18,6 +18,7 @@ class TrackFactory extends Factory
             'title' => fake()->sentence(3),
             'artist' => fake()->name(),
             'album' => fake()->optional()->words(2, true),
+            'genre' => fake()->optional()->randomElement(['rock', 'jazz', 'pop', 'electronic']),
             'duration' => fake()->optional()->numberBetween(1, 600),
             'audio_path' => 'tracks/'.fake()->uuid().'.mp3',
             'cover_path' => fake()->optional()->passthrough('covers/'.fake()->uuid().'.jpg'),

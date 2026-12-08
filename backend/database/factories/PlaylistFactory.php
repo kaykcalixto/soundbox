@@ -17,6 +17,7 @@ class PlaylistFactory extends Factory
             'user_id' => User::factory(),
             'name' => fake()->sentence(2),
             'description' => fake()->optional()->sentence(),
+            'visibility' => 'private',
         ];
     }
 }

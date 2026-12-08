@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -33,6 +34,20 @@ class User extends Authenticatable
     public function playlists(): HasMany
     {
         return $this->hasMany(Playlist::class);
+    }
+
+    /** @return BelongsToMany<Track, $this> */
+    public function favoriteTracks(): BelongsToMany
+    {
+        return $this->belongsToMany(Track::class, 'user_favorite_tracks')->withTimestamps();
+    }
+
+    /** @return BelongsToMany<Track, $this> */
+    public function recentlyPlayedTracks(): BelongsToMany
+    {
+        return $this->belongsToMany(Track::class, 'recently_played_tracks')
+            ->withPivot('played_at')
+            ->withTimestamps();
     }
 
     /**

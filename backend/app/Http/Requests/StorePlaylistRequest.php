@@ -10,6 +10,6 @@ class StorePlaylistRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['name' => ['required', 'string', 'max:255'], 'description' => ['nullable', 'string', 'max:5000']];
+        return ['name' => ['required', 'string', 'max:255'], 'description' => ['nullable', 'string', 'max:5000'], 'visibility' => ['sometimes', 'string', 'in:private,public']];
     }
 }

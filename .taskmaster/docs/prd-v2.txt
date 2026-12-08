@@ -1,0 +1,364 @@
+PRD TÉCNICO — SOUNDBOX V2
+Versão: 2.0
+Status: especificação
+Base: MVP descrito em `.taskmaster/docs/prd.txt`
+
+1. VISÃO E OBJETIVO
+
+Evoluir o SoundBox de um catálogo pessoal com player básico para uma experiência
+de escuta contínua, visualmente inspirada em discos dos anos 80, com descoberta,
+favoritos, histórico e playlists compartilháveis por link.
+
+O V2 deve preservar autenticação, ownership, uploads, playlists e contratos
+existentes do MVP. As novas operações devem ser incrementais, compatíveis com
+usuários e faixas já persistidos e protegidas por autenticação quando alterarem
+dados privados.
+
+Objetivos mensuráveis:
+
+- Ao terminar uma faixa, a próxima faixa elegível da fila inicia
+  automaticamente sem recarregar a página.
+- O player continua montado durante a navegação e responde a teclado, controles
+  de mídia do sistema e tela de bloqueio quando a Media Session API estiver
+  disponível.
+- Uma playlist pública pode ser ouvida sem login, mas somente seu proprietário
+  autenticado pode editar, excluir ou alterar seus vínculos.
+- O usuário autenticado consegue localizar faixas por título, artista ou álbum,
+  favoritar/desfavoritar e consultar seu histórico recente.
+- O visualizador e o modo vinil mantêm boa performance em desktop e celular,
+  sem bloquear a reprodução.
+
+Fora do escopo desta versão: edição colaborativa multiusuário em tempo real,
+streaming adaptativo/transcoding, recomendações por machine learning,
+comentários, seguidores, pagamentos e sincronização offline dos arquivos de
+áudio.
+
+2. CONTEXTO TÉCNICO EXISTENTE
+
+2.1 Stack mantida
+
+- Backend: Laravel 13, PHP 8.3, Sanctum, Eloquent, Form Requests, Policies e
+  API Resources.
+- Banco: PostgreSQL 16 no serviço `db` do Docker Compose.
+- Arquivos: Laravel Storage no disk `public`, com desenho compatível com S3.
+- Frontend: React 19, Vite, React Router, Axios e Context API.
+- Player atual: `PlayerContext`, componente `Player` e elemento HTML `<audio>`.
+- Cliente HTTP: instância Axios em `frontend/src/api.js`, com token Bearer e
+  tratamento centralizado de 401.
+
+2.2 Ajustes de infraestrutura necessários
+
+- Migrar o roteamento do frontend de `HashRouter` para `BrowserRouter` para
+  suportar URLs públicas como `/playlist/{slug}`. O Nginx/servidor de produção
+  deve aplicar fallback de rotas para `index.html`.
+- Manter `/api` como base da API; links públicos de playlist pertencem ao
+  frontend e não devem expor token.
+- Confirmar CORS para o host do frontend e `Accept-Ranges`/streaming do Storage
+  para que o `<audio>` possa buscar metadados e reproduzir arquivos grandes.
+- Garantir que `make migrate` execute as migrations novas em PostgreSQL e que
+  `make test` use banco isolado.
+
+3. DEPENDÊNCIAS
+
+3.1 Dependências já disponíveis e obrigatórias
+
+- React 19, React Router e Axios no frontend.
+- APIs nativas do navegador: `<audio>`, Media Session API, Web Audio API,
+  `AnalyserNode`, `AudioContext`, `<canvas>`, Clipboard API e Web Crypto API
+  (quando disponível).
+- Laravel Sanctum, Eloquent, PostgreSQL 16, Storage e Policies no backend.
+
+3.2 Dependências novas recomendadas
+
+Não adicionar biblioteca para áudio, visualizador ou geração de capas: as APIs
+nativas atendem ao requisito e reduzem o bundle. Se a equipe decidir usar
+ícones, adicionar somente uma biblioteca já padronizada no projeto (por
+exemplo, Lucide React) e manter os controles acessíveis com `aria-label`.
+
+Dependências de desenvolvimento/qualidade:
+
+- PHPUnit/Pest já configurado no backend para Feature tests.
+- Vitest + Testing Library React (ou o runner aprovado pelo projeto) para
+  testar hooks/contexts do player, filtros e componentes sem depender de áudio
+  real.
+- Playwright ou teste manual documentado para validar Media Session, teclado,
+  canvas e URL pública nos navegadores suportados.
+
+4. REQUISITOS FUNCIONAIS — EXPERIÊNCIA DE ÁUDIO E PLAYER
+
+4.1 Fila contínua
+
+O `PlayerContext` deve manter `queue`, `currentTrack`, `currentIndex`,
+`isPlaying`, `progress`, `duration`, `volume`, `shuffleMode` e `repeatMode`.
+
+- `repeatMode` aceita `off`, `track` e `context` (playlist/fila).
+- Ao receber `ended`, em `track` a mesma faixa reinicia; em `context` avança
+  para a próxima; em `off` avança até o fim e para sem fazer wrap-around.
+- Em `shuffleMode`, a fila de reprodução deve ser embaralhada sem repetir uma
+  faixa antes de consumir as demais. A fila original/contexto deve ser
+  preservada para permitir desligar o aleatório.
+- `next`, `previous`, `playTrack`, `togglePlay`, `seek` e `setVolume` devem
+  permanecer estáveis e ser expostos pelo contexto.
+- Persistir preferências de modo e volume no `localStorage`; persistir fila e
+  faixa atual somente quando os objetos forem serializáveis e ainda válidos.
+- Falha ao carregar uma faixa deve exibir erro compreensível e permitir pular
+  para a próxima faixa.
+
+4.2 Media Session API
+
+Quando `navigator.mediaSession` existir:
+
+- Definir `mediaSession.metadata` com título, artista, álbum e capa.
+- Registrar handlers `play`, `pause`, `previoustrack`, `nexttrack` e `seekto`.
+- Atualizar `playbackState` e a posição com `setPositionState` quando suportado.
+- Remover/atualizar handlers quando o componente for desmontado ou a faixa
+  mudar, evitando listeners duplicados.
+- Quando a API não existir, todos os controles internos continuam funcionando.
+
+4.3 Timeline e atalhos
+
+- A timeline deve aceitar clique, arraste e teclado pelo `input[type=range]`.
+- A barra deve indicar progresso atual, duração e permitir seek preciso em
+  décimos de segundo.
+- `Espaço` alterna play/pause somente quando o foco não estiver em input,
+  textarea, select ou botão que tenha comportamento próprio.
+- Setas esquerda/direita fazem seek curto; setas para cima/baixo alteram o
+  volume em passos previsíveis. Não permitir volume fora de 0–1.
+- Exibir tooltips/rótulos acessíveis e foco visível; não capturar atalhos em
+  campos de formulário.
+
+4.4 Visualizador em tempo real
+
+- Conectar o elemento `<audio>` a um `AudioContext` e `AnalyserNode` uma única
+  vez por elemento; tratar autoplay policy iniciando/resumindo o contexto após
+  gesto do usuário.
+- Renderizar equalizador neon ou medidor VU em `<canvas>` com `requestAnimationFrame`.
+- Dimensionar o canvas com `devicePixelRatio`, cancelar o loop em pause/unmount
+  e reduzir/pausar o trabalho quando a página estiver oculta.
+- Usar `fftSize` e quantidade de barras configuráveis, com fallback visual
+  estático quando Web Audio API/canvas não estiver disponível.
+- O visualizador é decorativo: não deve impedir play, seek ou troca de faixa.
+
+4.5 Modo “Vinil Girando”
+
+- Mostrar capa da faixa ou capa retrô fallback em um disco com rotação visual
+  equivalente a 33 RPM enquanto `isPlaying`.
+- Pausar a animação suavemente no pause e respeitar `prefers-reduced-motion`.
+- Usar `transform`/CSS animation, sem recomputar a imagem a cada frame.
+- Manter `alt` da capa e uma alternativa textual para usuários que não veem a
+  animação.
+
+5. REQUISITOS FUNCIONAIS — ORGANIZAÇÃO E SOCIAL
+
+5.1 Playlists públicas por link
+
+Adicionar em `playlists`:
+
+- `slug`: varchar único, não previsível, indexado e gerado no backend.
+- `visibility`: enum/string com `private` e `public`, default `private`.
+- `published_at`: timestamp nullable, se necessário para auditoria.
+
+Rotas autenticadas:
+
+- `PATCH /api/playlists/{playlist}/sharing`: altera visibilidade e retorna
+  `public_url` quando pública.
+- `POST /api/playlists/{playlist}/regenerate-link`: invalida o slug anterior e
+  gera outro, apenas para o proprietário.
+
+Rota pública:
+
+- `GET /api/public/playlists/{slug}` retorna apenas playlist pública, nome,
+  descrição, proprietário mínimo, faixas ordenadas e URLs de reprodução/capa.
+  Não retornar email, tokens, caminhos internos ou ações de edição.
+
+Regras:
+
+- `PlaylistPolicy` continua exigindo ownership para update/delete e gestão de
+  faixas; `viewPublic` permite somente `visibility=public`.
+- O frontend adiciona `/playlist/:slug`, com estado de carregamento, playlist
+  inexistente/privada e botão “Ouvir playlist”. Visitantes não precisam de conta
+  para tocar uma playlist pública.
+- Como o frontend atual usa `HashRouter`, a migração para `BrowserRouter` e o
+  fallback do Nginx são pré-requisitos desta funcionalidade.
+
+5.2 Favoritos e tocadas recentemente
+
+Criar a tabela pivô `user_favorite_tracks`:
+
+- `user_id`: FK para `users.id`, cascade on delete.
+- `track_id`: FK para `tracks.id`, cascade on delete.
+- timestamps.
+- índice único em (`user_id`, `track_id`) e índices para consultas por usuário.
+
+Criar `recently_played_tracks` para histórico:
+
+- `id`, `user_id`, `track_id`, `played_at`, `created_at` e `updated_at`.
+- índice em (`user_id`, `played_at`) e FK com cascade.
+- Uma mesma execução pode atualizar o registro mais recente ou inserir um novo;
+  definir retenção de até 50 registros por usuário para evitar crescimento sem
+  limite.
+
+Endpoints autenticados:
+
+- `GET /api/favorites`: lista faixas favoritas paginadas.
+- `POST /api/tracks/{track}/favorite`: cria favorito idempotente.
+- `DELETE /api/tracks/{track}/favorite`: remove favorito.
+- `GET /api/recently-played`: lista as últimas faixas, da mais recente à mais
+  antiga.
+- `POST /api/tracks/{track}/played`: registra execução; aceitar somente faixa
+  acessível ao usuário e aplicar rate limit/deduplicação.
+
+Expor no frontend playlists derivadas “Músicas Curtidas” e “Tocadas
+recentemente”, sem criar uma playlist duplicada em `playlists`. O ícone de
+favorito deve refletir o estado retornado pela API e atualizar de forma
+otimista com rollback em caso de erro.
+
+5.3 Busca e filtros
+
+- `GET /api/tracks?search=&genre=&artist=&album=&page=`; `search` consulta
+  título, artista e álbum com `ILIKE` e parâmetros vinculados.
+- Adicionar `genre` nullable em `tracks`, com índice adequado se os filtros
+  forem frequentes. Se o produto não tiver taxonomia fechada, tratar como texto
+  normalizado e documentar o formato.
+- Aplicar ownership à busca autenticada; a consulta pública deve limitar-se às
+  faixas de playlists públicas solicitadas.
+- No React, filtrar instantaneamente o conjunto carregado e usar debounce de
+  aproximadamente 250 ms para chamadas ao backend. Cancelar requisições
+  antigas para evitar resultados fora de ordem.
+- Mostrar estado vazio distinto para “nenhum resultado” e para “nenhuma faixa
+  cadastrada”.
+
+6. GERADOR DE CAPAS RETRÔ
+
+Quando o upload não tiver capa:
+
+- Gerar no frontend um SVG ou canvas determinístico a partir de hash estável de
+  título + artista + álbum; o resultado deve usar geometria disco/cassete,
+  paleta neon e contraste suficiente.
+- Usar a arte como `cover_url` local/data URL para o player e salvar no backend
+  somente se o produto decidir persistir a imagem. Para o V2 inicial, não
+  bloquear o upload do áudio por causa da geração.
+- Se for persistida, gerar um Blob de imagem com limite definido, enviar como
+  `cover` e manter o mesmo fluxo de Storage; nunca usar o nome bruto da música
+  como nome de arquivo.
+- O hash deve ser determinístico, barato e sem depender de rede; o frontend
+  deve cachear a arte por hash.
+- Permitir que uma capa enviada pelo usuário tenha prioridade sobre a gerada.
+- Fornecer `alt` descritivo e não depender apenas da cor para comunicar estado.
+
+7. CONTRATO DE DADOS E API
+
+Atualizar `TrackResource` com `genre`, `is_favorite` (quando houver usuário
+autenticado), `cover_url` e, opcionalmente, `generated_cover`/`cover_seed`.
+Atualizar `PlaylistResource` com `slug`, `visibility`, `public_url`, `owner` e
+faixas, respeitando o contexto público.
+
+Respostas de erro devem manter o padrão do MVP: JSON, HTTP 401/403/404/409/422
+sem dados sensíveis. Slugs inválidos, playlists privadas e faixas sem acesso
+não devem vazar a existência de dados privados; escolher resposta 404 para a
+rota pública.
+
+8. ARQUITETURA FRONTEND
+
+- Expandir `PlayerContext` ou extrair hooks (`useQueue`, `useMediaSession`,
+  `useAudioVisualizer`) sem duplicar o elemento `<audio>`.
+- Manter o `<audio>` e o player no layout raiz; o visualizador pode ser um
+  componente filho que recebe a referência controlada pelo contexto.
+- Adicionar serviços em `frontend/src/api.js` ou módulos de API próximos para
+  tracks, favoritos, histórico e playlists públicas, preservando o interceptor
+  de autenticação existente.
+- Adicionar componentes de busca/filtros, favorito, playlist pública, visualizador,
+  disco de vinil e gerador de capa com estados de loading/erro/vazio.
+- Usar `URLSearchParams` para filtros e não montar SQL no frontend.
+- Garantir que a rota pública não dependa de `AuthContext`; a fila do visitante
+  deve funcionar apenas em memória/localStorage, sem chamadas protegidas.
+
+9. SEGURANÇA, PRIVACIDADE E PERFORMANCE
+
+- Policies, Form Requests e escopo por usuário em toda leitura/escrita privada.
+- Slugs com entropia suficiente; regeneração deve invalidar o link anterior.
+- Rate limit para registro de execução e endpoints públicos; paginação em todas
+  as listas.
+- Sanitizar metadados e validar MIME/tamanho de áudio e capa como no MVP.
+- Não registrar tokens, URLs privadas ou dados de usuários em logs.
+- Usar consultas parametrizadas, índices de FKs, slug, favoritos, histórico e
+  colunas de busca.
+- Canvas e Web Audio devem ter cleanup completo, sem loops ou AudioContexts
+  acumulados ao trocar de faixa/rota.
+- Respeitar `prefers-reduced-motion`, contraste, foco, navegação por teclado,
+  leitores de tela e `aria-live` para mudanças de faixa/erro.
+
+10. TESTES DE ACEITAÇÃO
+
+10.1 Backend
+
+- migration cria `genre`, `slug`, `visibility`, `user_favorite_tracks` e
+  `recently_played_tracks` com FKs, índices, unicidade e cascatas corretas;
+- playlist pública é acessível sem token e playlist privada retorna 404 na rota
+  pública;
+- somente proprietário altera visibilidade, regenera slug, edita playlist e
+  gerencia faixas;
+- slug anterior deixa de funcionar após regeneração;
+- favoritar é idempotente, desfavoritar remove somente o vínculo do usuário e
+  usuários diferentes mantêm estados independentes;
+- registro de execução respeita ownership/acesso, ordena por `played_at` e
+  aplica deduplicação/retenção;
+- busca usa título/artista/álbum, filtros e paginação sem retornar faixas de
+  outro usuário;
+- resources públicos não expõem email, token ou caminho interno.
+
+10.2 Frontend
+
+- fila avança automaticamente, respeita `off`, `track` e `context`, shuffle e
+  persistência;
+- Media Session registra/aciona play, pause, next, previous e seek quando
+  disponível, sem quebrar em navegador sem suporte;
+- seek por mouse/teclado, Espaço e setas funcionam sem interferir em campos de
+  formulário;
+- visualizador desenha e cancela `requestAnimationFrame` corretamente; fallback
+  é exibido quando a API não está disponível;
+- vinil gira somente durante play, pausa suavemente e respeita reduced motion;
+- busca debounceia, cancela chamada obsoleta e mostra estados vazios;
+- favoritos e histórico atualizam o estado visível e fazem rollback em falha;
+- `/playlist/{slug}` funciona em refresh direto, sem autenticação, e o botão de
+  edição não aparece para visitantes;
+- capa gerada é determinística, usa capa enviada quando existir e não bloqueia
+  o upload.
+
+Critério de aceite V2: migrations passam em PostgreSQL, suíte backend e testes
+frontend passam, o fluxo autenticado continua funcional, uma playlist pública
+é reproduzível por link direto e o player opera com fila contínua, controles de
+mídia, timeline, volume, visualizador e identidade disco sem erros de console
+ou vazamento de listeners/loops.
+
+11. ENTREGÁVEIS E ORDEM SUGERIDA
+
+1. Migrar para BrowserRouter, configurar fallback do Nginx e preparar contratos.
+2. Criar migrations/models/resources para gênero, slug, visibilidade,
+   favoritos e histórico.
+3. Implementar Policies, endpoints públicos, compartilhamento, busca,
+   favoritos e registro de execução.
+4. Evoluir `PlayerContext` com fila, shuffle, repeat, timeline, atalhos e
+   Media Session.
+5. Implementar visualizador canvas/Web Audio, modo vinil e gerador de capas.
+6. Construir telas/componentes de playlist pública, busca, filtros, favoritos e
+   histórico.
+7. Adicionar testes backend/frontend e validar performance, acessibilidade,
+   responsividade e fallback de APIs nativas.
+8. Executar `make migrate`, `make test`, build/lint do frontend e validação
+   manual em navegador desktop e celular.
+
+12. MATRIZ DE DEPENDÊNCIAS
+
+- Fila contínua → PlayerContext e `<audio>` existentes.
+- Shuffle/repeat → fila contínua e persistência local.
+- Media Session → faixa atual, estado de reprodução e ações do PlayerContext.
+- Visualizador → referência única do `<audio>`, AudioContext e ciclo de vida do
+  player.
+- Vinil → faixa atual, capa real/gerada e estado `isPlaying`.
+- Busca/filtros → campo `genre`, índice/consulta backend e tela de biblioteca.
+- Favoritos → tabela pivô, TrackResource e ações da biblioteca/player.
+- Histórico → tabela de histórico, evento de início/execução e tela derivada.
+- Playlist pública → slug/visibilidade, BrowserRouter, fallback do Nginx e
+  endpoint sem autenticação.
+- Capa gerada → metadados da faixa, hash determinístico e pipeline de upload.

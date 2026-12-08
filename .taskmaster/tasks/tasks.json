@@ -96,13 +96,542 @@
         "priority": "high",
         "subtasks": [],
         "updatedAt": "2026-12-03T14:11:45.154Z"
+      },
+      {
+        "id": "8",
+        "title": "Preparar infraestrutura e contratos do SoundBox V2",
+        "description": "Preparar a base de infraestrutura para o V2: preservar compatibilidade do PostgreSQL/Laravel, adicionar contratos de API e migrar o roteamento público do frontend para BrowserRouter com fallback do Nginx.",
+        "details": "Estabelecer a fundação necessária para as migrations, endpoints públicos e telas React do V2 sem quebrar o MVP concluído.",
+        "testStrategy": "Validar JSON/API base, build do frontend, refresh direto de rotas e configuração de fallback/CORS/Accept-Ranges no ambiente Docker.",
+        "status": "done",
+        "dependencies": [
+          "7"
+        ],
+        "priority": "high",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: revisar configuração e contratos V2",
+            "description": "Documentar e preparar contratos JSON, status de erro, paginação, rate limits e compatibilidade PostgreSQL/Storage para as novas APIs.",
+            "dependencies": [],
+            "details": "Verificar CORS, streaming/Accept-Ranges e limites de upload sem alterar os contratos existentes do MVP.",
+            "status": "done",
+            "testStrategy": "Validar configuração Laravel e respostas JSON com testes de rota ou Feature tests focados.",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-08T13:25:24.969Z"
+          },
+          {
+            "id": 2,
+            "title": "Frontend: migrar roteamento para URLs públicas",
+            "description": "Trocar HashRouter por BrowserRouter, adicionar base para a rota /playlist/:slug e preservar as rotas privadas existentes.",
+            "dependencies": [],
+            "details": "Manter autenticação e layout do player funcionando durante a navegação.",
+            "status": "done",
+            "testStrategy": "Executar build e testar navegação, refresh direto e redirecionamento das rotas privadas.",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-08T13:29:36.918Z"
+          },
+          {
+            "id": 3,
+            "title": "Validação: configurar fallback e checklist de compatibilidade",
+            "description": "Atualizar/configurar Nginx e registrar o checklist de compatibilidade entre API, frontend, Storage e PostgreSQL.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Garantir que o acesso direto a rotas React não retorne 404 do servidor.",
+            "status": "done",
+            "testStrategy": "Validar com Docker, build frontend e requisições HTTP para /playlist/{slug} e /api.",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-08T13:35:00.000Z"
+          }
+        ],
+        "updatedAt": "2026-12-08T13:35:00.000Z"
+      },
+      {
+        "id": "9",
+        "title": "Modelar dados V2 para gênero, compartilhamento, favoritos e histórico",
+        "description": "Criar migrations, models, relações, factories e recursos para gênero de faixa, slug/visibilidade de playlist, favoritos e tocadas recentemente.",
+        "details": "Adicionar schema incremental com FKs, índices, unicidade, cascatas e recursos públicos/privados compatíveis com o domínio existente.",
+        "testStrategy": "Executar migrations no PostgreSQL e Feature tests de integridade, índices lógicos, unicidade e cascatas.",
+        "status": "done",
+        "dependencies": [
+          "8",
+          "2"
+        ],
+        "priority": "high",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: criar migrations e relações Eloquent",
+            "description": "Adicionar genre em tracks, slug/visibility/published_at em playlists, user_favorite_tracks e recently_played_tracks, além de relações nos models.",
+            "dependencies": [],
+            "details": "Usar FKs com cascade, índices de consulta, unique user/track para favoritos e índice de histórico por usuário/data.",
+            "status": "pending",
+            "testStrategy": "Testar migrate/fresh no PostgreSQL, constraints, cascatas e unicidade.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Backend: atualizar resources, factories e validações",
+            "description": "Atualizar TrackResource/PlaylistResource e criar factories/requests para os novos campos e contextos público/privado.",
+            "dependencies": [
+              1
+            ],
+            "details": "Não expor email, token ou caminhos internos na resposta pública.",
+            "status": "pending",
+            "testStrategy": "Verificar payloads JSON, validação de enum/string de visibility e não exposição de dados sensíveis.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Frontend: adaptar tipos e cliente de dados V2",
+            "description": "Preparar modelos/normalizadores no frontend para genre, favorite state, slug, visibility, public_url e histórico.",
+            "dependencies": [
+              2
+            ],
+            "details": "Preservar a instância Axios de frontend/src/api.js e o interceptor Bearer existente.",
+            "status": "pending",
+            "testStrategy": "Testar normalização de respostas completas, públicas e paginadas.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Validação: executar migrations e regressão do MVP",
+            "description": "Validar que as migrations novas são reproduzíveis e não quebram autenticação, tracks, playlists ou playlist_track.",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Cobrir dados existentes e banco limpo.",
+            "status": "pending",
+            "testStrategy": "Executar make migrate e testes Laravel do MVP em banco PostgreSQL.",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-08T14:17:16.344Z"
+      },
+      {
+        "id": "10",
+        "title": "Implementar playlists públicas e compartilhamento por link",
+        "description": "Implementar slug seguro, visibilidade pública/privada, regeneração de link, endpoint público e controle de ownership para playlists.",
+        "details": "Visitantes podem ouvir playlists públicas sem autenticação; somente o proprietário edita, exclui, regenera ou gerencia faixas.",
+        "testStrategy": "Feature tests para acesso público/privado, ownership, regeneração e ausência de dados sensíveis.",
+        "status": "done",
+        "dependencies": [
+          "9"
+        ],
+        "priority": "high",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: implementar slug, Policy e endpoints de sharing",
+            "description": "Adicionar geração não previsível de slug, PATCH de sharing, POST de regenerate-link e GET público da playlist.",
+            "dependencies": [],
+            "details": "Usar PlaylistPolicy para ownership e resposta 404 para playlist privada/inexistente na rota pública.",
+            "status": "pending",
+            "testStrategy": "Testar 200 público, 404 privado, 401/403 protegido, slug antigo invalidado e payload sanitizado.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Frontend: criar tela e ações de playlist pública",
+            "description": "Implementar /playlist/:slug com loading, erro, estado vazio, reprodução e compartilhamento/cópia do link para o proprietário.",
+            "dependencies": [
+              1
+            ],
+            "details": "A tela pública não pode depender do AuthContext para carregar ou tocar faixas.",
+            "status": "pending",
+            "testStrategy": "Testar visitante, proprietário, playlist privada e botão Ouvir playlist.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Validação: testar URL direta e permissões",
+            "description": "Validar refresh direto, cópia de link e ausência de ações de edição para visitantes.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Confirmar fallback do Nginx e que links regenerados não mantêm acesso antigo.",
+            "status": "pending",
+            "testStrategy": "Executar testes HTTP/Feature e validação manual em navegador desktop e celular.",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-08T14:25:37.391Z"
+      },
+      {
+        "id": "11",
+        "title": "Implementar favoritos e histórico de reprodução",
+        "description": "Criar APIs e interface para favoritar/desfavoritar faixas, listar Músicas Curtidas e registrar as últimas faixas tocadas com retenção controlada.",
+        "details": "As operações devem respeitar ownership/acesso, ser idempotentes quando aplicável e manter o estado otimista do frontend consistente.",
+        "testStrategy": "PHPUnit para idempotência, isolamento entre usuários, rate limit/deduplicação, ordenação e retenção do histórico.",
+        "status": "in-progress",
+        "dependencies": [
+          "9",
+          "13"
+        ],
+        "priority": "high",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: implementar endpoints e serviços de favoritos",
+            "description": "Adicionar GET /favorites, POST/DELETE /tracks/{track}/favorite, relações e is_favorite no TrackResource.",
+            "dependencies": [],
+            "details": "Garantir vínculo único por usuário/faixa e autorização da faixa.",
+            "status": "pending",
+            "testStrategy": "Testar criação idempotente, remoção, isolamento por usuário e respostas paginadas.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Backend: registrar tocadas recentemente",
+            "description": "Adicionar GET /recently-played e POST /tracks/{track}/played com deduplicação, rate limit e retenção de até 50 registros.",
+            "dependencies": [],
+            "details": "Ordenar por played_at e rejeitar faixa sem acesso ao usuário.",
+            "status": "pending",
+            "testStrategy": "Testar ordenação, deduplicação, limite de retenção e autorização.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Frontend: integrar favoritos e histórico à biblioteca/player",
+            "description": "Adicionar ação otimista de favorito com rollback e seções derivadas Músicas Curtidas e Tocadas recentemente.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Registrar execução em momento definido pelo player sem bloquear a reprodução.",
+            "status": "pending",
+            "testStrategy": "Testar sucesso, erro com rollback, loading, vazio e atualização após troca de faixa.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Validação: verificar privacidade e regressão de playback",
+            "description": "Validar que favoritos/histórico nunca cruzam usuários e que o registro não interrompe o áudio.",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Cobrir usuário autenticado, token expirado e falha de rede.",
+            "status": "pending",
+            "testStrategy": "Executar PHPUnit, testes de contexto React e teste manual de reprodução contínua.",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-08T14:26:26.852Z"
+      },
+      {
+        "id": "12",
+        "title": "Implementar busca instantânea e filtros de catálogo",
+        "description": "Adicionar busca backend com ILIKE por título/artista/álbum, filtro por gênero/artista/álbum e experiência React com debounce e cancelamento.",
+        "details": "Manter ownership nas consultas autenticadas, paginação e estados vazios distintos.",
+        "testStrategy": "PHPUnit para filtros, ILIKE, paginação e isolamento; testes frontend para debounce e requisições obsoletas.",
+        "status": "pending",
+        "dependencies": [
+          "9"
+        ],
+        "priority": "medium",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: implementar query de busca e filtros",
+            "description": "Atualizar TrackController/Form Request para search, genre, artist, album e page usando ILIKE parametrizado e escopo do usuário.",
+            "dependencies": [],
+            "details": "Adicionar índices necessários e validar limites de paginação.",
+            "status": "pending",
+            "testStrategy": "Testar correspondência parcial, múltiplos filtros, paginação e ausência de dados de outro usuário.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Frontend: construir busca e filtros React",
+            "description": "Adicionar campo de busca, filtros de gênero/artista/álbum, debounce de aproximadamente 250ms e cancelamento de chamadas antigas.",
+            "dependencies": [
+              1
+            ],
+            "details": "Usar URLSearchParams e mostrar nenhum resultado separado de catálogo vazio.",
+            "status": "pending",
+            "testStrategy": "Testar digitação, limpeza de filtros, loading, erro e respostas fora de ordem.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Validação: medir busca e regressão da biblioteca",
+            "description": "Validar performance básica da consulta e que paginação, reprodução e upload continuam funcionando.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Confirmar parâmetros não são concatenados como SQL no frontend.",
+            "status": "pending",
+            "testStrategy": "Executar PHPUnit, build/lint e teste manual com catálogo vazio e grande.",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-08T00:00:00.000Z"
+      },
+      {
+        "id": "13",
+        "title": "Evoluir player com fila contínua, modos e acessibilidade",
+        "description": "Expandir PlayerContext/Player para fila automática, shuffle, repeat track/context, seek por timeline, atalhos de teclado e preferências persistidas.",
+        "details": "Manter um único elemento audio montado no layout raiz e compatibilidade com reprodução autenticada e pública.",
+        "testStrategy": "Testes de contexto com audio mockado para transição de fila, modos, seek, volume, atalhos e erros de carregamento.",
+        "status": "done",
+        "dependencies": [
+          "7"
+        ],
+        "priority": "high",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: garantir contrato de áudio e recursos",
+            "description": "Confirmar URLs de áudio/capa, streaming e respostas de faixa necessárias para o player contínuo, incluindo contexto público.",
+            "dependencies": [],
+            "details": "Não alterar ownership nem expor caminhos internos.",
+            "status": "done",
+            "testStrategy": "Testar TrackResource, headers de streaming e autorização de URLs/endpoints.",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-08T13:49:36.392Z"
+          },
+          {
+            "id": 2,
+            "title": "Frontend: implementar fila, shuffle, repeat e controles",
+            "description": "Evoluir PlayerContext com currentIndex, modos off/track/context, shuffle sem repetição, fim de fila, persistência e erro recuperável.",
+            "dependencies": [
+              1
+            ],
+            "details": "Expor ações estáveis play/pause/next/previous/seek/setVolume e manter o player entre rotas.",
+            "status": "done",
+            "testStrategy": "Testar estados e transições com mock do HTMLAudioElement.",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-08T13:53:03.430Z"
+          },
+          {
+            "id": 3,
+            "title": "Frontend: adicionar timeline, volume e atalhos acessíveis",
+            "description": "Implementar clique/arraste na timeline, Espaço para play/pause, setas para seek/volume, foco visível e proteção de campos de formulário.",
+            "dependencies": [
+              2
+            ],
+            "details": "Garantir valores de seek e volume dentro dos limites e rótulos aria.",
+            "status": "done",
+            "testStrategy": "Testar eventos de teclado e input range sem interferência em inputs, textarea, select e botões.",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-08T13:55:00.159Z"
+          },
+          {
+            "id": 4,
+            "title": "Validação: testar reprodução contínua e compatibilidade",
+            "description": "Validar fila, modos, persistência e fallback quando a faixa falha ou não existe.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Confirmar que não há desmontagem do player entre páginas.",
+            "status": "done",
+            "testStrategy": "Executar testes frontend, build/lint e validação manual em desktop e celular.",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-08T13:58:43.996Z"
+          }
+        ],
+        "updatedAt": "2026-12-08T13:58:43.996Z"
+      },
+      {
+        "id": "14",
+        "title": "Integrar Media Session, visualizador e identidade disco",
+        "description": "Adicionar Media Session API, visualizador Web Audio/canvas, modo Vinil Girando e geração determinística de capas retrô sem bloquear o player.",
+        "details": "Usar APIs nativas, respeitar autoplay policy/prefers-reduced-motion e limpar listeners, AudioContext e requestAnimationFrame.",
+        "testStrategy": "Testes com mocks de navigator.mediaSession, AudioContext, canvas e requestAnimationFrame; validação manual nos navegadores suportados.",
+        "status": "done",
+        "dependencies": [
+          "13"
+        ],
+        "priority": "high",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: suportar metadados e fallback de capa",
+            "description": "Garantir que TrackResource e upload aceitem capa real, cover_seed/generated_cover e metadados necessários para Media Session.",
+            "dependencies": [],
+            "details": "Capa enviada pelo usuário deve ter prioridade sobre arte gerada.",
+            "status": "pending",
+            "testStrategy": "Testar upload com/sem capa, payload de metadata e ausência de arquivo órfão.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Frontend: implementar Media Session e visualizador canvas",
+            "description": "Criar integração de metadata/handlers da Media Session e hook/componente de AnalyserNode com canvas, fallback e cleanup.",
+            "dependencies": [
+              1
+            ],
+            "details": "Registrar play, pause, previous, next e seekto; pausar o loop quando a página estiver oculta.",
+            "status": "pending",
+            "testStrategy": "Testar suporte e ausência das APIs, troca de faixa, pausa, unmount e prefers-reduced-motion.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Frontend: criar vinil girando e gerador de capa retrô",
+            "description": "Implementar disco 33 RPM com CSS, arte geométrica determinística por hash e cache local de capas geradas.",
+            "dependencies": [
+              1
+            ],
+            "details": "Usar SVG/canvas ou Blob conforme o fluxo escolhido, com alt descritivo e contraste adequado.",
+            "status": "pending",
+            "testStrategy": "Testar determinismo do hash, prioridade da capa enviada, rotação no play/pause e fallback visual.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Validação: verificar performance e acessibilidade audiovisual",
+            "description": "Validar que o canvas não bloqueia reprodução, que loops/listeners são liberados e que a animação possui alternativa acessível.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Cobrir baixa capacidade, aba oculta, navegador sem Web Audio e reduced motion.",
+            "status": "pending",
+            "testStrategy": "Executar testes frontend e inspeção manual de performance, console, teclado e leitor de tela.",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-08T14:09:15.342Z"
+      },
+      {
+        "id": "15",
+        "title": "Construir interfaces V2 de busca, social e organização",
+        "description": "Integrar na experiência React a biblioteca pesquisável, filtros, favoritos, histórico, playlist pública, compartilhamento e estados de loading/erro/vazio.",
+        "details": "Conectar os componentes às APIs do V2 e manter o player global utilizável em rotas autenticadas e públicas.",
+        "testStrategy": "Testes de componentes/integração para estados, navegação, ações otimistas e reprodução de contextos.",
+        "status": "pending",
+        "dependencies": [
+          "10",
+          "11",
+          "12",
+          "14"
+        ],
+        "priority": "medium",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: revisar integração dos contratos finais",
+            "description": "Conferir que endpoints e resources usados pelas telas tenham paginação, campos derivados, erros e permissões consistentes.",
+            "dependencies": [],
+            "details": "Corrigir incompatibilidades entre payloads públicos, autenticados e ações otimistas.",
+            "status": "pending",
+            "testStrategy": "Executar testes de contrato/Feature para cada fluxo consumido pelo frontend.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Frontend: integrar biblioteca, busca e organização",
+            "description": "Adicionar UI de busca/filtros, favoritos, playlists derivadas e histórico com ações de reprodução e estados de rede.",
+            "dependencies": [
+              1
+            ],
+            "details": "Reutilizar TrackCard/CoverArt/Player quando apropriado e preservar acessibilidade.",
+            "status": "pending",
+            "testStrategy": "Testar integração com mocks Axios, estados vazios, erro 401/403/404 e rollback.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Frontend: integrar tela pública e compartilhamento",
+            "description": "Conectar rota pública, botão copiar link, alternância de visibilidade/regeneração e fila de visitante ao player.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Ocultar edição de visitantes e exibir controles adequados ao proprietário.",
+            "status": "pending",
+            "testStrategy": "Testar navegação com e sem sessão, clipboard indisponível e reprodução pública.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Validação: executar testes de integração visual",
+            "description": "Validar fluxo login/biblioteca/busca/favorito/player e playlist pública por link em desktop e celular.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Registrar problemas de responsividade, acessibilidade e estados assíncronos.",
+            "status": "pending",
+            "testStrategy": "Executar testes de integração, build/lint e checklist manual de UX.",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-08T00:00:00.000Z"
+      },
+      {
+        "id": "16",
+        "title": "Testar e validar o V2 ponta a ponta",
+        "description": "Consolidar testes PHPUnit e frontend, validar PostgreSQL/Docker, segurança, performance, acessibilidade e critérios de aceite completos do PRD V2.",
+        "details": "Garantir que todas as funcionalidades novas estejam integradas sem regressão do MVP e com documentação de execução.",
+        "testStrategy": "Executar make migrate, make test, testes frontend, build/lint e task-master list; corrigir falhas antes do aceite.",
+        "status": "pending",
+        "dependencies": [
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15"
+        ],
+        "priority": "high",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Backend: consolidar suíte PHPUnit e segurança",
+            "description": "Adicionar/corrigir Feature tests para migrations, APIs, Policies, favoritos, histórico, busca, playlist pública e recursos sanitizados.",
+            "dependencies": [],
+            "details": "Cobrir 401, 403, 404, 409, 422, rate limiting, ownership e ausência de vazamento.",
+            "status": "pending",
+            "testStrategy": "Executar make test no ambiente configurado com PostgreSQL.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Frontend: consolidar testes e build",
+            "description": "Executar testes de contexts, hooks, componentes e integração; garantir build/lint sem erros.",
+            "dependencies": [
+              1
+            ],
+            "details": "Incluir mocks das APIs nativas e testes de regressão do MVP.",
+            "status": "pending",
+            "testStrategy": "Executar runner frontend, npm run build e npm run lint.",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Validação: executar aceite E2E e operação Docker",
+            "description": "Validar o fluxo completo no Docker, URLs públicas, reprodução, responsividade, performance, acessibilidade e compatibilidade de navegador.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Confirmar ausência de erros de console, listeners/loops acumulados e regressões no MVP.",
+            "status": "pending",
+            "testStrategy": "Executar make migrate, make test, task-master list e checklist manual/E2E desktop e celular.",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-08T00:00:00.000Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-03T14:11:45.157Z",
-      "taskCount": 7,
-      "completedCount": 7,
+      "lastModified": "2026-12-08T14:26:26.852Z",
+      "taskCount": 16,
+      "completedCount": 12,
       "tags": [
         "master"
       ]
